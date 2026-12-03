@@ -1,6 +1,8 @@
 # BIOGREEN Sustainability Assessment Platform
 
-Official software implementation of the **BIOGREEN** quantitative green chemistry metric for circular bioeconomy materials.
+Official software implementation of **BIOGREEN** (**BIO**mass **GREEN**ness), the quantitative green chemistry metric for biomass-derived materials.
+
+**Rubric v2.0** — 12 weighted criteria scored on a **0.5–10.0** scale (no negative scores). Each criterion takes one fixed level of the manuscript tables (no custom scores); Criterion 2 (transport/water) and Criterion 8 (E-Factor/PMI) are computed from numbers. `N/A` drops a criterion from the score, `A-NC` scores 0.5 with full weight, and ΔS = S_proposed − S_baseline.
 
 ## Deliverables
 

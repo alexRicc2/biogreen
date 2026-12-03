@@ -1,126 +1,168 @@
 import type {
+  Criterion8Extras,
   CriterionMode,
   CriterionResult,
   CriterionState,
   GlobalScoreResult,
   RouteState,
 } from '../types/biogreen';
-import { CRITERIA_BY_ID } from '../data/criteriaConfig';
+import { ANC_SCORE, CRITERIA_BY_ID, SCORE_MAX, SCORE_MIN } from '../data/criteriaConfig';
 
 /** Clamp a value into [min, max]. */
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/* ------------------------------------------------------------------ */
+/* Criterion 2 — transport logistics + water footprint                 */
+/* ------------------------------------------------------------------ */
+
+/** Table levels of Criterion 2 (best → worst). */
+const C2_LEVEL_SCORES = [10.0, 7.5, 5.0, 1.0] as const;
+
 /**
- * Transport sub-score for Criterion 2.
- * If d <= 0 → +1.00; else clamp(-0.246 * ln(d) + 1.42, -1, +1).
+ * Transport level (0 = local … 3 = global).
+ * < 50 km local · 50–250 km regional · 250–1000 km national · > 1000 km global.
+ * Shared boundary values belong to the lower (less burdensome) level.
  */
-export function scoreTransport(distanceKm: number): number {
+export function transportLevel(distanceKm: number): number {
   const d = Number.isFinite(distanceKm) ? distanceKm : 0;
-  if (d <= 0) return 1.0;
-  return clamp(-0.246 * Math.log(d) + 1.42, -1.0, 1.0);
+  if (d < 50) return 0;
+  if (d <= 250) return 1;
+  if (d <= 1000) return 2;
+  return 3;
 }
 
-/**
- * Water-footprint sub-score for Criterion 2 (L kg⁻¹).
- */
-export function scoreWater(waterLkg: number): number {
+/** Water-footprint level (L kg⁻¹): < 10 · 10–100 · 100–1000 · > 1000. */
+export function waterLevel(waterLkg: number): number {
   const w = Number.isFinite(waterLkg) ? waterLkg : 0;
-  if (w < 10) return 1.0;
-  if (w <= 100) return 0.5;
-  if (w <= 1000) return 0.0;
-  return -1.0;
+  if (w < 10) return 0;
+  if (w <= 100) return 1;
+  if (w <= 1000) return 2;
+  return 3;
 }
 
-/** Combined Criterion 2 score: mean of transport and water sub-scores. */
-export function scoreCriterion2(transportKm: number, waterLkg: number): number {
-  return (scoreTransport(transportKm) + scoreWater(waterLkg)) / 2;
+export function scoreTransport(distanceKm: number): number {
+  return C2_LEVEL_SCORES[transportLevel(distanceKm)];
+}
+
+export function scoreWater(waterLkg: number): number {
+  return C2_LEVEL_SCORES[waterLevel(waterLkg)];
 }
 
 /**
- * E-Factor → discrete score buckets (Criterion 8).
+ * Combined Criterion 2 score. The table joins its two dimensions with
+ * "and" (best level) and "or"/"and/or" (other levels), i.e. a route earns a
+ * level only when neither dimension is worse than it: the worse of the two
+ * sub-levels decides.
  */
-export function scoreEFactor(eFactor: number): number {
-  const e = Number.isFinite(eFactor) ? eFactor : Infinity;
-  if (e <= 1.0) return 1.0;
-  if (e <= 5.0) return 0.5;
-  if (e <= 25.0) return 0.0;
-  return -1.0;
+export function scoreCriterion2(transportKm: number, waterLkg: number): number {
+  return C2_LEVEL_SCORES[Math.max(transportLevel(transportKm), waterLevel(waterLkg))];
 }
 
-/** Compute E-Factor from waste / product masses. */
+/* ------------------------------------------------------------------ */
+/* Criterion 8 — E-Factor / PMI                                        */
+/* ------------------------------------------------------------------ */
+
+/** E-Factor → table level: ≤ 1.0 · ≤ 5.0 · ≤ 25.0 · > 25.0. */
+export function scoreEFactor(eFactor: number): number {
+  if (!Number.isFinite(eFactor) || eFactor < 0) return Number.NaN;
+  if (eFactor <= 1.0) return 10.0;
+  if (eFactor <= 5.0) return 7.5;
+  if (eFactor <= 25.0) return 4.0;
+  return 1.0;
+}
+
+/** PMI → table level: ≤ 2.0 · ≤ 6.0 · ≤ 26.0 · > 26.0. */
+export function scorePMI(pmi: number): number {
+  if (!Number.isFinite(pmi) || pmi < 1) return Number.NaN;
+  if (pmi <= 2.0) return 10.0;
+  if (pmi <= 6.0) return 7.5;
+  if (pmi <= 26.0) return 4.0;
+  return 1.0;
+}
+
+/** E-Factor from waste / product masses (NaN when not computable). */
 export function computeEFactor(wasteMassKg: number, productMassKg: number): number {
-  if (!Number.isFinite(wasteMassKg) || !Number.isFinite(productMassKg) || productMassKg <= 0) {
-    return Infinity;
-  }
+  if (!Number.isFinite(wasteMassKg) || !Number.isFinite(productMassKg)) return Number.NaN;
+  if (wasteMassKg < 0 || productMassKg <= 0) return Number.NaN;
   return wasteMassKg / productMassKg;
+}
+
+/** E-Factor implied by the active input mode of Criterion 8, or NaN if incomplete. */
+export function criterion8EFactor(c8: Criterion8Extras | undefined): number {
+  if (!c8) return Number.NaN;
+  if (c8.inputMode === 'efactor') {
+    return c8.eFactor !== undefined && Number.isFinite(c8.eFactor) && c8.eFactor >= 0
+      ? c8.eFactor
+      : Number.NaN;
+  }
+  if (c8.inputMode === 'pmi') {
+    return c8.pmi !== undefined && Number.isFinite(c8.pmi) && c8.pmi >= 1
+      ? c8.pmi - 1
+      : Number.NaN;
+  }
+  return computeEFactor(c8.wasteMassKg ?? Number.NaN, c8.productMassKg ?? Number.NaN);
+}
+
+export function criterion8Score(c8: Criterion8Extras | undefined): number | null {
+  const e = criterion8EFactor(c8);
+  if (Number.isNaN(e)) return null;
+  const s = c8?.inputMode === 'pmi' ? scorePMI((c8.pmi ?? Number.NaN)) : scoreEFactor(e);
+  return Number.isNaN(s) ? null : s;
+}
+
+/* ------------------------------------------------------------------ */
+/* Per-criterion resolution                                            */
+/* ------------------------------------------------------------------ */
+
+/** True when `score` is exactly one of the level scores printed in the rubric table. */
+export function isAnchorScore(id: number, score: number): boolean {
+  const def = CRITERIA_BY_ID[id];
+  return def.anchors.some((a) => a.score === score);
+}
+
+function hasValue(n: number | undefined): n is number {
+  return n !== undefined && Number.isFinite(n);
 }
 
 /**
  * A criterion counts as evaluated once the user has explicitly chosen
- * VALID (+ value), N/A, or A-NC. Blank / silent defaults do not count.
+ * VALID (+ a rubric level / required numbers), N/A, or A-NC.
+ * Blank / silent defaults do not count.
  */
 export function isCriterionEvaluated(id: number, state: CriterionState): boolean {
   if (state.mode === 'UNANSWERED') return false;
   if (state.mode === 'NA' || state.mode === 'ANC') return true;
 
-  // VALID — require an explicit value
   if (id === 2) {
+    const c2 = state.criterion2;
     return Boolean(
-      state.criterion2 &&
-        state.criterion2.transportKm !== undefined &&
-        state.criterion2.waterFootprintLkg !== undefined &&
-        Number.isFinite(state.criterion2.transportKm) &&
-        Number.isFinite(state.criterion2.waterFootprintLkg),
+      c2 &&
+        hasValue(c2.transportKm) &&
+        hasValue(c2.waterFootprintLkg) &&
+        c2.transportKm >= 0 &&
+        c2.waterFootprintLkg >= 0,
     );
   }
-  if (id === 8) {
-    if (!state.criterion8) return false;
-    if (state.criterion8.inputMode === 'masses') {
-      return (
-        Number.isFinite(state.criterion8.wasteMassKg) &&
-        Number.isFinite(state.criterion8.productMassKg) &&
-        state.criterion8.productMassKg > 0
-      );
-    }
-    // efactor mode — NaN placeholder means tab selected but no value typed
-    return Number.isFinite(state.criterion8.eFactor);
-  }
-  return state.score !== null;
+  if (id === 8) return criterion8Score(state.criterion8) !== null;
+
+  // Only the fixed levels of the rubric table are accepted (no custom scores).
+  return state.score !== null && isAnchorScore(id, state.score);
 }
 
-/** Resolve the effective S_i, or null when unanswered / incomplete VALID. */
+/** Resolve the effective S_i, or null when unanswered, incomplete or N/A. */
 export function resolveCriterionScore(id: number, state: CriterionState): number | null {
-  if (state.mode === 'UNANSWERED') return null;
-  if (state.mode === 'ANC') return -0.25;
-  if (state.mode === 'NA') return 0;
-
+  if (state.mode === 'UNANSWERED' || state.mode === 'NA') return null;
+  if (state.mode === 'ANC') return ANC_SCORE;
   if (!isCriterionEvaluated(id, state)) return null;
 
-  if (
-    id === 2 &&
-    state.criterion2 &&
-    state.criterion2.transportKm !== undefined &&
-    state.criterion2.waterFootprintLkg !== undefined
-  ) {
-    return clamp(
-      scoreCriterion2(state.criterion2.transportKm, state.criterion2.waterFootprintLkg),
-      -1,
-      1,
-    );
+  if (id === 2 && state.criterion2) {
+    return scoreCriterion2(state.criterion2.transportKm!, state.criterion2.waterFootprintLkg!);
   }
-
-  if (id === 8 && state.criterion8) {
-    const e =
-      state.criterion8.inputMode === 'masses'
-        ? computeEFactor(state.criterion8.wasteMassKg, state.criterion8.productMassKg)
-        : state.criterion8.eFactor;
-    return scoreEFactor(e);
-  }
-
+  if (id === 8) return criterion8Score(state.criterion8);
   if (state.score === null) return null;
-  return clamp(state.score, -1, 1);
+  return clamp(state.score, SCORE_MIN, SCORE_MAX);
 }
 
 /**
@@ -139,10 +181,10 @@ export function resolveEffectiveWeight(
 }
 
 /**
- * Global BIOGREEN score:
+ * Global BIOGREEN score (0.5–10.0):
  *   S_global = Σ(S_i · W_i) / Σ(W_i)  over evaluated non-N/A criteria.
- * Returns score=null when nothing contributes yet (blank / all unanswered).
- * Returns 0.00 with allNa=true if every evaluated criterion is N/A.
+ * Returns score=null when nothing contributes (blank, all unanswered, or every
+ * evaluated criterion is N/A — in which case allNa=true).
  */
 export function computeGlobalScore(route: RouteState): GlobalScoreResult {
   const results: CriterionResult[] = [];
@@ -179,10 +221,10 @@ export function computeGlobalScore(route: RouteState): GlobalScoreResult {
   if (denominator === 0) {
     const allNa = evaluatedCount > 0 && naCount === evaluatedCount;
     return {
-      score: allNa ? 0 : null,
+      score: null,
       totalWeight: 0,
       allNa,
-      incomplete: !allNa,
+      incomplete: true,
       evaluatedCount,
       results,
     };
@@ -207,8 +249,14 @@ export function computeDeltaS(
   return proposed - baseline;
 }
 
-/** Format a score with explicit sign and two decimal places. */
+/** Format a 1.0–10.0 score (no sign). */
 export function formatScore(value: number | null, digits = 2): string {
+  if (value === null || !Number.isFinite(value)) return '—';
+  return value.toFixed(digits);
+}
+
+/** Format a difference (ΔS) with an explicit sign. */
+export function formatDelta(value: number | null, digits = 2): string {
   if (value === null || !Number.isFinite(value)) return '—';
   const rounded = Number(value.toFixed(digits));
   const sign = rounded > 0 ? '+' : '';

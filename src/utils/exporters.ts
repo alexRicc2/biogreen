@@ -11,6 +11,7 @@ import { CRITERIA_BY_ID } from '../data/criteriaConfig';
 import {
   computeDeltaS,
   computeGlobalScore,
+  formatDelta,
   formatScore,
   resolveCriterionScore,
 } from './calculator';
@@ -261,10 +262,10 @@ export function exportPdfReport(evaluation: EvaluationState): void {
         <td>${escapeHtml(def.title)}</td>
         <td>${def.weight.toFixed(1)}</td>
         <td>${pState.mode}</td>
-        <td class="num">${formatScore(pScore)}</td>
+        <td class="num">${formatScore(pScore, 1)}</td>
         <td>${escapeHtml(pState.justification || '—')}</td>
         <td>${bState.mode}</td>
-        <td class="num">${formatScore(bScore)}</td>
+        <td class="num">${formatScore(bScore, 1)}</td>
         <td>${escapeHtml(bState.justification || '—')}</td>
       </tr>`;
   }).join('');
@@ -297,7 +298,7 @@ export function exportPdfReport(evaluation: EvaluationState): void {
   <div class="kpis">
     <div class="kpi"><div class="label">S<sub>proposed</sub></div><div class="value">${formatScore(proposed.score)}</div></div>
     <div class="kpi"><div class="label">S<sub>baseline</sub></div><div class="value">${formatScore(baseline.score)}</div></div>
-    <div class="kpi"><div class="label">ΔS</div><div class="value">${formatScore(delta)}</div></div>
+    <div class="kpi"><div class="label">ΔS</div><div class="value">${formatDelta(delta)}</div></div>
   </div>
   <table>
     <thead>

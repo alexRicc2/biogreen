@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "BIOGREEN — Circular Bioeconomy Material Metric",
+        "title": "BIOGREEN — Biomass Greenness",
         "width": 1440,
         "height": 900,
         "resizable": true,

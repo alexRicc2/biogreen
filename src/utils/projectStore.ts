@@ -1,5 +1,6 @@
 import type {
   BiogreenProject,
+  CriterionState,
   EvaluationState,
   ProjectUiState,
   RouteState,
@@ -94,6 +95,72 @@ export function ensureRouteShape(route: RouteState | undefined, label: string): 
   return { label: route.label || label, criteria };
 }
 
+const V1_RESET_NOTE =
+  '[Rubric v1.0 answer cleared — please re-select the level under rubric v2.0 (1.0–10.0 scale).]';
+
+/**
+ * Upgrade a route saved under rubric v1.0 (scores −1…+1, different levels).
+ * Level choices cannot be mapped safely, so categorical answers are cleared with
+ * a visible note; N/A / A-NC flags, justifications and the numeric inputs of
+ * Criteria 2 and 8 are kept (their scores are recomputed under v2.0).
+ */
+export function upgradeRouteFromV1(route: RouteState): RouteState {
+  const criteria: Record<number, CriterionState> = {};
+  for (let id = 1; id <= 12; id++) {
+    const old = route.criteria[id] as CriterionState & { useCustomScore?: boolean };
+    const { useCustomScore: _drop, ...kept } = old;
+    const cleared = (): CriterionState => ({
+      mode: 'UNANSWERED',
+      score: null,
+      justification: kept.justification
+        ? `${kept.justification} ${V1_RESET_NOTE}`
+        : V1_RESET_NOTE,
+    });
+
+    if (kept.mode !== 'VALID') {
+      criteria[id] = { ...kept, score: kept.mode === 'ANC' ? null : kept.score };
+      continue;
+    }
+    if (id === 2) {
+      const c2 = kept.criterion2;
+      criteria[id] =
+        c2 && Number.isFinite(c2.transportKm) && Number.isFinite(c2.waterFootprintLkg)
+          ? { mode: 'VALID', score: null, justification: kept.justification, criterion2: c2 }
+          : cleared();
+      continue;
+    }
+    if (id === 8) {
+      const c8 = kept.criterion8 as
+        | { inputMode?: string; eFactor?: number; wasteMassKg?: number; productMassKg?: number }
+        | undefined;
+      if (c8?.inputMode === 'masses' && Number.isFinite(c8.wasteMassKg) && Number(c8.productMassKg) > 0) {
+        criteria[id] = {
+          mode: 'VALID',
+          score: null,
+          justification: kept.justification,
+          criterion8: { inputMode: 'masses', wasteMassKg: c8.wasteMassKg, productMassKg: c8.productMassKg },
+        };
+      } else if (c8?.inputMode === 'efactor' && Number.isFinite(c8.eFactor)) {
+        criteria[id] = {
+          mode: 'VALID',
+          score: null,
+          justification: kept.justification,
+          criterion8: { inputMode: 'efactor', eFactor: c8.eFactor },
+        };
+      } else {
+        criteria[id] = cleared();
+      }
+      continue;
+    }
+    criteria[id] = cleared();
+  }
+  return { label: route.label, criteria };
+}
+
+function isV1Rubric(version: unknown): boolean {
+  return typeof version !== 'string' || !version.startsWith('2.');
+}
+
 /** Migrate any older project shape up to the current schema. */
 export function migrateProject(raw: unknown): BiogreenProject | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -110,8 +177,8 @@ export function migrateProject(raw: unknown): BiogreenProject | null {
       updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : nowIso(),
       schemaVersion: PROJECT_SCHEMA_VERSION,
       rubricVersion: BIOGREEN_RUBRIC_VERSION,
-      routeA: ensureRouteShape(evaluation.proposed, 'Proposed Synthesis'),
-      routeB: ensureRouteShape(evaluation.baseline, 'Baseline Reference'),
+      routeA: upgradeRouteFromV1(ensureRouteShape(evaluation.proposed, 'Proposed Synthesis')),
+      routeB: upgradeRouteFromV1(ensureRouteShape(evaluation.baseline, 'Baseline Reference')),
       ui: defaultUiState(),
       deletedAt: null,
     };
@@ -124,12 +191,17 @@ export function migrateProject(raw: unknown): BiogreenProject | null {
       ? p.title
       : 'Untitled BIOGREEN Evaluation';
 
-  const routeA = ensureRouteShape(
+  const legacy = isV1Rubric(p.rubricVersion);
+  const shape = (r: RouteState | undefined, label: string) => {
+    const route = ensureRouteShape(r, label);
+    return legacy ? upgradeRouteFromV1(route) : route;
+  };
+  const routeA = shape(
     (p.routeA as RouteState | undefined) ??
       ((p as { proposed?: RouteState }).proposed),
     'Proposed Synthesis',
   );
-  const routeB = ensureRouteShape(
+  const routeB = shape(
     (p.routeB as RouteState | undefined) ??
       ((p as { baseline?: RouteState }).baseline),
     'Baseline Reference',
@@ -152,8 +224,7 @@ export function migrateProject(raw: unknown): BiogreenProject | null {
     createdAt: typeof p.createdAt === 'string' ? p.createdAt : nowIso(),
     updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : nowIso(),
     schemaVersion: PROJECT_SCHEMA_VERSION,
-    rubricVersion:
-      typeof p.rubricVersion === 'string' ? p.rubricVersion : BIOGREEN_RUBRIC_VERSION,
+    rubricVersion: BIOGREEN_RUBRIC_VERSION,
     routeA,
     routeB,
     ui,

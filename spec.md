@@ -1,3 +1,7 @@
+> **Superseded scoring rules.** This document is the original build brief and still describes rubric v1.0 (−1…+1 scores, custom sliders, transport formula).
+> The current rubric is **v2.0** (`Paper_Review_Reestruturado_v2.pdf`, Section 3.4): scores 0.5–10.0, fixed levels only, A-NC = 0.5.
+> The source of truth is now `src/data/criteriaConfig.ts` and `src/utils/calculator.ts` (mirrored by `python/biogreen_engine.py`).
+
 # Project Specification: BIOGREEN Sustainability Assessment Platform & Desktop App
 
 ## 1. Objective & Context

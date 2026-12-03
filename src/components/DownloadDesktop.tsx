@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import SiteFooter from './SiteFooter';
 import {
   fetchPublishedReleases,
   formatBytes,
@@ -103,14 +104,16 @@ export default function DownloadDesktop() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white/80 backdrop-blur">
+      <header className="border-b border-emerald-100 bg-white/80 backdrop-blur">
+        <div className="h-1.5 bg-gradient-to-r from-lime-400 via-emerald-500 to-teal-500" />
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <a href="/" className="group min-w-0">
-            <p className="font-display text-lg font-semibold tracking-tight text-slate-900 group-hover:text-slate-700">
-              BIOGREEN
+            <p className="font-display text-lg font-semibold tracking-tight">
+              <span className="text-emerald-700">BIO</span>
+              <span className="text-lime-600">GREEN</span>
             </p>
             <p className="truncate text-xs text-slate-500">
-              Circular Bioeconomy Material Metric
+              Biomass Greenness
             </p>
           </a>
           <a
@@ -373,6 +376,7 @@ export default function DownloadDesktop() {
           </a>
         </p>
       </main>
+      <SiteFooter />
     </div>
   );
 }

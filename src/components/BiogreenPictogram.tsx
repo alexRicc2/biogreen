@@ -4,6 +4,7 @@ import { CRITERIA_BY_ID } from '../data/criteriaConfig';
 import {
   computeDeltaS,
   computeGlobalScore,
+  formatDelta,
   formatScore,
   isCriterionEvaluated,
   modeLabel,
@@ -192,7 +193,7 @@ export default function BiogreenPictogram({
               />
               <text
                 fill={a.color}
-                fontSize={11}
+                fontSize={a.fontSize}
                 fontWeight={700}
                 letterSpacing={0.6}
                 textAnchor="middle"
@@ -310,17 +311,17 @@ export default function BiogreenPictogram({
             ? baselineFilled
               ? 'ΔS = —'
               : 'Fill Route B'
-            : `ΔS = ${formatScore(delta)}`}
+            : `ΔS = ${formatDelta(delta)}`}
         </text>
       </svg>
 
       {showUiLegend && (
         <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[10px] text-slate-600 sm:grid-cols-3">
-          <LegendSwatch color="#15803D" label="Green: +0.50 to +1.00" />
-          <LegendSwatch color="#F59E0B" label="Yellow: 0.00 to +0.49" />
-          <LegendSwatch color="#B91C1C" label="Red: −1.00 to −0.01" />
+          <LegendSwatch color="#15803D" label="Green: 7.5 to 10.0" />
+          <LegendSwatch color="#F59E0B" label="Yellow: 4.0 to 7.4" />
+          <LegendSwatch color="#B91C1C" label="Red: 0.5 to 3.9" />
           <LegendSwatch color="#E2E8F0" label="Dots: N/A (excluded)" border />
-          <LegendSwatch color="#475569" label="Dark Gray: A-NC (−0.25)" />
+          <LegendSwatch color="#475569" label="Dark Gray: A-NC (0.5)" />
           <LegendSwatch color="#FFFFFF" label="Hatch: Unanswered" border dashed />
         </div>
       )}
@@ -351,7 +352,7 @@ export default function BiogreenPictogram({
                 ? 'Unanswered'
                 : tipSector.mode === 'NA'
                   ? 'excluded'
-                  : formatScore(tipSector.score)}
+                  : formatScore(tipSector.score, 1)}
             </div>
             <div>
               Effective W ={' '}

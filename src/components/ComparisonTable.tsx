@@ -3,6 +3,7 @@ import { CRITERIA } from '../data/criteriaConfig';
 import {
   computeDeltaS,
   computeGlobalScore,
+  formatDelta,
   formatScore,
   isCriterionEvaluated,
   modeLabel,
@@ -25,7 +26,7 @@ export default function ComparisonTable({ evaluation }: Props) {
         <p className="text-xs text-slate-500">
           Side-by-side Proposed vs Baseline · ΔS ={' '}
           <span className="font-semibold text-slate-800" style={{ fontVariantNumeric: 'tabular-nums' }}>
-            {formatScore(delta)}
+            {formatDelta(delta)}
           </span>
         </p>
       </div>
@@ -66,11 +67,11 @@ export default function ComparisonTable({ evaluation }: Props) {
                   </td>
                   <td className="px-3 py-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
                     <ModeBadge mode={pState.mode} evaluated={pEval} />{' '}
-                    {!pEval ? '—' : pState.mode === 'NA' ? '—' : formatScore(pScore)}
+                    {!pEval ? '—' : pState.mode === 'NA' ? '—' : formatScore(pScore, 1)}
                   </td>
                   <td className="px-3 py-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
                     <ModeBadge mode={bState.mode} evaluated={bEval} />{' '}
-                    {!bEval ? '—' : bState.mode === 'NA' ? '—' : formatScore(bScore)}
+                    {!bEval ? '—' : bState.mode === 'NA' ? '—' : formatScore(bScore, 1)}
                   </td>
                   <td
                     className={`px-3 py-2 font-medium ${
@@ -84,7 +85,7 @@ export default function ComparisonTable({ evaluation }: Props) {
                     }`}
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {rowDelta === null ? '—' : formatScore(rowDelta)}
+                    {rowDelta === null ? '—' : formatDelta(rowDelta)}
                   </td>
                 </tr>
               );
@@ -113,7 +114,7 @@ export default function ComparisonTable({ evaluation }: Props) {
                 }`}
                 style={{ fontVariantNumeric: 'tabular-nums' }}
               >
-                {formatScore(delta)}
+                {formatDelta(delta)}
               </td>
             </tr>
           </tfoot>

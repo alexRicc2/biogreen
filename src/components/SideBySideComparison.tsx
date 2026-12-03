@@ -3,6 +3,7 @@ import { CRITERIA } from '../data/criteriaConfig';
 import {
   computeDeltaS,
   computeGlobalScore,
+  formatDelta,
   formatScore,
   isCriterionEvaluated,
   resolveCriterionScore,
@@ -86,7 +87,7 @@ export default function SideBySideComparison({ evaluation, open, onToggle }: Pro
               }`}
               style={{ fontVariantNumeric: 'tabular-nums' }}
             >
-              {formatScore(delta)}
+              {formatDelta(delta)}
             </span>
           </div>
 
@@ -122,10 +123,10 @@ export default function SideBySideComparison({ evaluation, open, onToggle }: Pro
                       </td>
                       <td className="px-3 py-2 text-slate-700">{c.title}</td>
                       <td className="px-3 py-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                        {!pEval || pState.mode === 'NA' ? '—' : formatScore(pScore)}
+                        {!pEval || pState.mode === 'NA' ? '—' : formatScore(pScore, 1)}
                       </td>
                       <td className="px-3 py-2" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                        {!bEval || bState.mode === 'NA' ? '—' : formatScore(bScore)}
+                        {!bEval || bState.mode === 'NA' ? '—' : formatScore(bScore, 1)}
                       </td>
                       <td
                         className={`px-3 py-2 font-medium ${
@@ -139,7 +140,7 @@ export default function SideBySideComparison({ evaluation, open, onToggle }: Pro
                         }`}
                         style={{ fontVariantNumeric: 'tabular-nums' }}
                       >
-                        {d === null ? '—' : formatScore(d)}
+                        {d === null ? '—' : formatDelta(d)}
                       </td>
                     </tr>
                   );

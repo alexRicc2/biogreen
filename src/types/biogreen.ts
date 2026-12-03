@@ -14,25 +14,29 @@ export interface Criterion2Extras {
   waterFootprintLkg?: number;
 }
 
-/** Mass-efficiency helper for Criterion 8 */
+/**
+ * Mass-efficiency inputs for Criterion 8 (E-Factor / PMI).
+ * Each input mode keeps its own fields so switching tabs never leaks values
+ * from one mode into another; only the active mode's fields are scored.
+ */
 export interface Criterion8Extras {
-  inputMode: 'efactor' | 'masses';
-  eFactor: number;
-  wasteMassKg: number;
-  productMassKg: number;
+  inputMode: 'efactor' | 'pmi' | 'masses';
+  eFactor?: number;
+  pmi?: number;
+  wasteMassKg?: number;
+  productMassKg?: number;
 }
 
 export interface CriterionState {
   mode: CriterionMode;
   /**
-   * Selected or custom score in [-1, +1].
-   * `null` means no categorical/custom value has been chosen yet.
+   * Selected rubric level (one of the fixed scores of the criterion's table,
+   * on the 0.5–10.0 scale). `null` means no level has been chosen yet.
+   * Custom / intermediate scores are intentionally not supported.
    */
   score: number | null;
   /** Free-text justification / reference note */
   justification: string;
-  /** True when user overrides categorical anchors with the custom slider */
-  useCustomScore: boolean;
   criterion2?: Criterion2Extras;
   criterion8?: Criterion8Extras;
 }
@@ -62,10 +66,10 @@ export interface EvaluationState {
 }
 
 /** Rubric / manuscript metric version stamped on every export for reproducibility. */
-export const BIOGREEN_RUBRIC_VERSION = '1.0';
+export const BIOGREEN_RUBRIC_VERSION = '2.0';
 
 /** Persisted project document schema — bump when field shapes change. */
-export const PROJECT_SCHEMA_VERSION = 2;
+export const PROJECT_SCHEMA_VERSION = 3;
 
 export type ActiveRouteTab = 'proposed' | 'baseline';
 
@@ -118,13 +122,6 @@ export interface GlobalScoreResult {
   incomplete: boolean;
   evaluatedCount: number;
   results: CriterionResult[];
-}
-
-export interface PresetDefinition {
-  id: string;
-  name: string;
-  description: string;
-  evaluation: EvaluationState;
 }
 
 /** Legacy single-evaluation export (still accepted on import). */

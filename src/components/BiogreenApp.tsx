@@ -10,6 +10,7 @@ import {
   computeGlobalScore,
   countEvaluated,
   countEvaluatedInIds,
+  formatDelta,
   formatScore,
 } from '../utils/calculator';
 import {
@@ -27,6 +28,8 @@ import BiogreenPictogram from './BiogreenPictogram';
 import ComparisonTable from './ComparisonTable';
 import CriterionCard from './CriterionCard';
 import SideBySideComparison from './SideBySideComparison';
+import SiteFooter from './SiteFooter';
+import { AXIS_COLORS } from '../utils/pictogramSvg';
 
 export default function BiogreenApp() {
   const ws = useWorkspace();
@@ -169,7 +172,7 @@ export default function BiogreenApp() {
   })();
 
   return (
-    <div className="min-h-screen min-w-0 overflow-x-clip bg-[#F8FAFC] text-slate-900">
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-gradient-to-b from-emerald-50 via-[#F8FAFC] to-[#F8FAFC] bg-[length:100%_420px] bg-no-repeat text-slate-900">
       {ws.foreignChange && (
         <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-amber-950 sm:px-6">
           This project changed in another tab.{' '}
@@ -192,17 +195,20 @@ export default function BiogreenApp() {
         </div>
       )}
 
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-emerald-100 bg-white">
+        <div className="h-1.5 bg-gradient-to-r from-lime-400 via-emerald-500 to-teal-500" />
         <div className="mx-auto flex max-w-[1400px] min-w-0 flex-col gap-3 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-600 sm:text-[11px] sm:tracking-[0.14em]">
-              Circular Bioeconomy Material Metric
+              <span className="text-emerald-700">Bio</span>mass{' '}
+              <span className="text-lime-600">Green</span>ness
             </p>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-              BIOGREEN
+            <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              <span className="text-emerald-700">BIO</span>
+              <span className="text-lime-600">GREEN</span>
             </h1>
             <p className="mt-0.5 text-[11px] text-slate-600">
-              Rubric v{BIOGREEN_RUBRIC_VERSION}
+              Rubric v{BIOGREEN_RUBRIC_VERSION} · scores from 0.5 to 10.0
             </p>
           </div>
 
@@ -427,6 +433,7 @@ export default function BiogreenApp() {
                   key={group.axis}
                   id={`axis-${group.axis}`}
                   className="scroll-mt-16 overflow-hidden rounded-lg border border-slate-200 bg-white"
+                  style={{ borderLeft: `5px solid ${AXIS_COLORS[group.axis]}` }}
                 >
                   <button
                     type="button"
@@ -434,8 +441,12 @@ export default function BiogreenApp() {
                       setOpenAxes({ ...openAxes, [group.axis]: !openAxes[group.axis] })
                     }
                     className="flex w-full min-w-0 items-center justify-between gap-3 px-3 py-3 text-left sm:px-4"
+                    style={{ background: `${AXIS_COLORS[group.axis]}14` }}
                   >
-                    <span className="min-w-0 text-sm font-semibold break-words text-slate-900">
+                    <span
+                      className="min-w-0 text-sm font-semibold break-words"
+                      style={{ color: AXIS_COLORS[group.axis] }}
+                    >
                       {group.label}
                       <span
                         className="ml-2 text-xs font-medium text-slate-600"
@@ -503,8 +514,8 @@ export default function BiogreenApp() {
 
               {activeResult.allNa && (
                 <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  Warning: all evaluated criteria are N/A on the active route — global score returned
-                  as 0.00.
+                  Warning: every evaluated criterion is N/A on the active route, so there is nothing
+                  to score. Answer at least one criterion with a level or A-NC.
                 </div>
               )}
 
@@ -553,7 +564,7 @@ export default function BiogreenApp() {
                 />
                 <Kpi
                   label="ΔS"
-                  value={delta === null ? '—' : formatScore(delta)}
+                  value={delta === null ? '—' : formatDelta(delta)}
                   badge={
                     delta === null
                       ? undefined
@@ -639,6 +650,8 @@ export default function BiogreenApp() {
         />
       </main>
 
+      <SiteFooter />
+
       {ws.undoToast && (
         <div className="fixed bottom-4 left-1/2 z-50 flex max-w-[min(92vw,420px)] -translate-x-1/2 items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm shadow-lg">
           <span className="min-w-0 text-slate-700">
@@ -718,7 +731,7 @@ function ExportButton({
       onClick={onClick}
       className={`rounded-md px-3 py-2 text-xs font-semibold transition ${
         primary
-          ? 'bg-slate-900 text-white hover:bg-slate-800'
+          ? 'bg-emerald-700 text-white hover:bg-emerald-800'
           : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
       } ${className}`}
     >

@@ -1,16 +1,22 @@
-import { useState } from 'react';
-import type { CriterionDefinition, CriterionMode, CriterionState } from '../types/biogreen';
+import type {
+  Criterion8Extras,
+  CriterionDefinition,
+  CriterionMode,
+  CriterionState,
+} from '../types/biogreen';
 import {
+  criterion8EFactor,
+  criterion8Score,
   formatScore,
   isCriterionEvaluated,
   resolveCriterionScore,
-  scoreEFactor,
   scoreTransport,
   scoreWater,
-  computeEFactor,
+  transportLevel,
+  waterLevel,
 } from '../utils/calculator';
 import { contrastTextForScore, scoreToColor } from '../utils/colors';
-import { WATER_TIERS } from '../data/criteriaConfig';
+import { ANC_SCORE } from '../data/criteriaConfig';
 
 interface Props {
   definition: CriterionDefinition;
@@ -85,7 +91,7 @@ export default function CriterionCard({ definition, state, onChange }: Props) {
           {evaluated
             ? state.mode === 'NA'
               ? 'S = —'
-              : `S = ${formatScore(liveScore)}`
+              : `S = ${formatScore(liveScore, 1)}`
             : 'Unanswered'}
         </div>
       </header>
@@ -123,7 +129,7 @@ export default function CriterionCard({ definition, state, onChange }: Props) {
       </div>
       <p className="mb-3 text-[11px] leading-relaxed text-slate-600">
         <span className="font-medium text-slate-700">N/A:</span> excluded from the score ·{' '}
-        <span className="font-medium text-slate-700">A-NC:</span> counts as −0.25
+        <span className="font-medium text-slate-700">A-NC:</span> counts as {formatScore(ANC_SCORE, 1)}
       </p>
 
       {state.mode === 'NA' && (
@@ -142,7 +148,7 @@ export default function CriterionCard({ definition, state, onChange }: Props) {
           <p className="font-semibold text-amber-950">Applies, but Cannot be Calculated (A-NC)</p>
           <p className="mt-1">
             This parameter applies to the process, but required data was omitted or unreported.
-            Automatically penalized at S<sub>i</sub> = −0.25 with full weight (W<sub>i</sub>) retained
+            Automatically penalized at S<sub>i</sub> = {formatScore(ANC_SCORE, 1)} with full weight (W<sub>i</sub>) retained
             to discourage incomplete reporting.
           </p>
         </div>
@@ -150,7 +156,7 @@ export default function CriterionCard({ definition, state, onChange }: Props) {
 
       {!evaluated && !isFlagMode && (
         <p className="mb-3 text-xs text-slate-600">
-          Select an anchor score, enter quantitative values, or mark N/A / A-NC.
+          Select one level of the rubric, enter the quantitative values, or mark N/A / A-NC.
         </p>
       )}
 
@@ -160,10 +166,10 @@ export default function CriterionCard({ definition, state, onChange }: Props) {
             <CategoricalInputs definition={definition} state={state} patch={patch} />
           )}
           {definition.inputType === 'dual_quantitative' && (
-            <DualQuantitativeInputs state={state} patch={patch} />
+            <DualQuantitativeInputs definition={definition} state={state} patch={patch} />
           )}
           {definition.inputType === 'efactor' && (
-            <EFactorInputs state={state} patch={patch} />
+            <EFactorInputs definition={definition} state={state} patch={patch} />
           )}
         </div>
       )}
@@ -204,379 +210,266 @@ function CategoricalInputs({
   patch: (p: Partial<CriterionState>) => void;
 }) {
   return (
-    <div className="space-y-2">
-      <div className="space-y-1.5">
-        {definition.anchors.map((a) => {
-          const selected =
-            state.mode !== 'UNANSWERED' &&
-            !state.useCustomScore &&
-            state.score === a.score;
-          return (
-            <label
-              key={`${a.score}-${a.label}`}
-              className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-sm transition ${
-                selected
-                  ? 'border-slate-900 bg-slate-50'
-                  : 'border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              <input
-                type="radio"
-                name={`criterion-${definition.id}`}
-                className="mt-1 shrink-0"
-                checked={selected}
-                onChange={() =>
-                  patch({ mode: 'VALID', useCustomScore: false, score: a.score })
-                }
-              />
-              <span
-                className="mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
-                style={{ background: scoreToColor(a.score, 'VALID') }}
-                aria-hidden
-              />
-              <span className="min-w-0 flex-1 break-words text-slate-700">{a.label}</span>
-              <span
-                className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold"
-                style={{
-                  background: scoreToColor(a.score, 'VALID'),
-                  color: contrastTextForScore(a.score, 'VALID'),
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {formatScore(a.score)}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-
-      <div className="rounded-md border border-dashed border-slate-300 bg-slate-50/80 p-3">
-        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-          <input
-            type="checkbox"
-            checked={state.useCustomScore && state.mode === 'VALID'}
-            onChange={(e) => {
-              if (e.target.checked) {
-                patch({
-                  mode: 'VALID',
-                  useCustomScore: true,
-                  score: state.score ?? 0,
-                });
-              } else {
-                patch({ useCustomScore: false, score: null, mode: 'UNANSWERED' });
-              }
-            }}
-          />
-          Custom / Intermediate Score
-        </label>
-        <div className="mt-2 flex items-center gap-3">
-          <input
-            type="range"
-            min={-1}
-            max={1}
-            step={0.05}
-            disabled={!state.useCustomScore || state.mode !== 'VALID'}
-            value={state.score ?? 0}
-            onChange={(e) =>
-              patch({
-                mode: 'VALID',
-                useCustomScore: true,
-                score: Number(e.target.value),
-              })
-            }
-            className="w-full accent-slate-900"
-          />
-          <span
-            className="w-14 text-right text-sm font-semibold text-slate-900"
-            style={{ fontVariantNumeric: 'tabular-nums' }}
+    <div className="space-y-1.5">
+      {definition.anchors.map((a) => {
+        const selected = state.mode === 'VALID' && state.score === a.score;
+        return (
+          <label
+            key={`${a.score}-${a.label}`}
+            className={`flex min-w-0 cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-sm transition ${
+              selected ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-300'
+            }`}
           >
-            {state.useCustomScore && state.score !== null ? formatScore(state.score) : '—'}
-          </span>
-        </div>
-      </div>
+            <input
+              type="radio"
+              name={`criterion-${definition.id}`}
+              className="mt-1 shrink-0"
+              checked={selected}
+              onChange={() => patch({ mode: 'VALID', score: a.score })}
+            />
+            <LevelChip score={a.score} />
+            <span className="min-w-0 flex-1 break-words text-slate-700">{a.label}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }
 
+function LevelChip({ score }: { score: number }) {
+  return (
+    <span
+      className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold"
+      style={{
+        background: scoreToColor(score, 'VALID'),
+        color: contrastTextForScore(score, 'VALID'),
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      {formatScore(score, 1)}
+    </span>
+  );
+}
+
+/** Parse a number input: '' / invalid → undefined; negatives clamp to 0. */
+function parseNonNegative(raw: string): number | undefined {
+  if (raw === '') return undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, n) : undefined;
+}
+
 function DualQuantitativeInputs({
+  definition,
   state,
   patch,
 }: {
+  definition: CriterionDefinition;
   state: CriterionState;
   patch: (p: Partial<CriterionState>) => void;
 }) {
   const c2 = state.criterion2;
-  const transportDisplay =
-    c2?.transportKm !== undefined ? String(c2.transportKm) : '';
-  const waterDisplay =
-    c2?.waterFootprintLkg !== undefined ? String(c2.waterFootprintLkg) : '';
-  const sTrans =
-    c2?.transportKm !== undefined ? scoreTransport(c2.transportKm) : null;
-  const sWater =
-    c2?.waterFootprintLkg !== undefined ? scoreWater(c2.waterFootprintLkg) : null;
-  const complete =
-    c2?.transportKm !== undefined && c2?.waterFootprintLkg !== undefined;
+  const km = c2?.transportKm;
+  const water = c2?.waterFootprintLkg;
+  const complete = km !== undefined && water !== undefined;
+  const lvlT = km !== undefined ? transportLevel(km) : null;
+  const lvlW = water !== undefined ? waterLevel(water) : null;
+  const decisive = lvlT !== null && lvlW !== null ? Math.max(lvlT, lvlW) : null;
+  const sTrans = km !== undefined ? scoreTransport(km) : null;
+  const sWater = water !== undefined ? scoreWater(water) : null;
 
-  const mergeC2 = (partial: { transportKm?: number; waterFootprintLkg?: number }) => {
+  const merge = (partial: { transportKm?: number; waterFootprintLkg?: number }) => {
     const next = { ...c2, ...partial };
-    const bothReady =
-      next.transportKm !== undefined && next.waterFootprintLkg !== undefined;
+    const ready = next.transportKm !== undefined && next.waterFootprintLkg !== undefined;
     patch({
-      mode: bothReady ? 'VALID' : 'UNANSWERED',
-      criterion2: next,
+      mode: ready ? 'VALID' : 'UNANSWERED',
+      criterion2: next.transportKm === undefined && next.waterFootprintLkg === undefined ? undefined : next,
     });
   };
 
   return (
     <div className="space-y-3">
-      <label className="block">
-        <span className="mb-1 block text-xs font-medium text-slate-600">
-          Transport distance d (km)
-        </span>
-        <input
-          type="number"
-          min={0}
-          step={1}
-          placeholder="Enter distance…"
-          value={transportDisplay}
-          onChange={(e) => {
-            const raw = e.target.value;
-            if (raw === '') {
-              const { transportKm: _t, ...rest } = c2 ?? {};
-              patch({
-                mode: 'UNANSWERED',
-                criterion2:
-                  rest.waterFootprintLkg !== undefined
-                    ? { waterFootprintLkg: rest.waterFootprintLkg }
-                    : undefined,
-              });
-              return;
-            }
-            mergeC2({ transportKm: Math.max(0, Number(raw) || 0) });
-          }}
-          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-        />
-        <p className="mt-1 text-xs text-slate-600" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          S<sub>trans</sub> = {sTrans === null ? '—' : formatScore(sTrans)}
-        </p>
-      </label>
-
-      <div>
-        <span className="mb-1 block text-xs font-medium text-slate-600">
-          Water footprint (L kg⁻¹)
-        </span>
-        <div className="mb-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-          {WATER_TIERS.map((t) => (
-            <button
-              key={t.label}
-              type="button"
-              onClick={() => mergeC2({ waterFootprintLkg: t.value })}
-              className={`rounded-md border px-2 py-1.5 text-[11px] font-medium transition ${
-                sWater === t.score
-                  ? 'border-slate-900 bg-slate-50 text-slate-900'
-                  : 'border-slate-200 text-slate-600 hover:border-slate-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <input
-          type="number"
-          min={0}
-          step={1}
-          placeholder="Enter water footprint…"
-          value={waterDisplay}
-          onChange={(e) => {
-            const raw = e.target.value;
-            if (raw === '') {
-              const { waterFootprintLkg: _w, ...rest } = c2 ?? {};
-              patch({
-                mode: 'UNANSWERED',
-                criterion2:
-                  rest.transportKm !== undefined
-                    ? { transportKm: rest.transportKm }
-                    : undefined,
-              });
-              return;
-            }
-            mergeC2({ waterFootprintLkg: Math.max(0, Number(raw) || 0) });
-          }}
-          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-        />
-        <p className="mt-1 text-xs text-slate-600" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          S<sub>water</sub> = {sWater === null ? '—' : formatScore(sWater)}
-          {complete && sTrans !== null && sWater !== null && (
-            <>
-              {' '}
-              · Combined S₂ = {formatScore((sTrans + sWater) / 2)}
-            </>
-          )}
-        </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">
+            Feedstock transport distance (km)
+          </span>
+          <input
+            type="number"
+            min={0}
+            step={1}
+            placeholder="Enter distance…"
+            value={km ?? ''}
+            onChange={(e) => merge({ transportKm: parseNonNegative(e.target.value) })}
+            className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
+          />
+          <p className="mt-1 text-xs text-slate-600" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            Transport level: {sTrans === null ? '—' : formatScore(sTrans, 1)}
+          </p>
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-slate-600">
+            Process water footprint (L kg⁻¹)
+          </span>
+          <input
+            type="number"
+            min={0}
+            step={1}
+            placeholder="Enter water footprint…"
+            value={water ?? ''}
+            onChange={(e) => merge({ waterFootprintLkg: parseNonNegative(e.target.value) })}
+            className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
+          />
+          <p className="mt-1 text-xs text-slate-600" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            Water level: {sWater === null ? '—' : formatScore(sWater, 1)}
+          </p>
+        </label>
       </div>
+
+      <div className="space-y-1.5">
+        {definition.anchors.map((a, i) => (
+          <div
+            key={a.score}
+            className={`flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-2 text-sm ${
+              decisive === i ? 'border-slate-900 bg-slate-50' : 'border-slate-200 text-slate-600'
+            }`}
+          >
+            <LevelChip score={a.score} />
+            <span className="min-w-0 flex-1 break-words text-slate-700">{a.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-slate-600" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        {complete
+          ? `Criterion score = less favourable of the two levels → S₂ = ${formatScore(
+              resolveCriterionScore(definition.id, state),
+              1,
+            )}`
+          : 'Enter both values to compute S₂ (the less favourable of the two levels is used).'}
+      </p>
     </div>
   );
 }
 
+const EF_TABS: { value: Criterion8Extras['inputMode']; label: string }[] = [
+  { value: 'efactor', label: 'E-Factor' },
+  { value: 'pmi', label: 'PMI' },
+  { value: 'masses', label: 'Mass calculator' },
+];
+
 function EFactorInputs({
+  definition,
   state,
   patch,
 }: {
+  definition: CriterionDefinition;
   state: CriterionState;
   patch: (p: Partial<CriterionState>) => void;
 }) {
-  const c8 = state.criterion8;
-  const [uiMode, setUiMode] = useState<'efactor' | 'masses'>(c8?.inputMode ?? 'efactor');
-  const inputMode = c8?.inputMode ?? uiMode;
+  const c8: Criterion8Extras = state.criterion8 ?? { inputMode: 'efactor' };
+  const e = criterion8EFactor(c8);
+  const s = criterion8Score(c8);
+  const decisiveIdx = s === null ? -1 : definition.anchors.findIndex((a) => a.score === s);
 
-  const e =
-    c8 == null
-      ? null
-      : c8.inputMode === 'masses'
-        ? Number.isFinite(c8.wasteMassKg) && Number.isFinite(c8.productMassKg)
-          ? computeEFactor(c8.wasteMassKg, c8.productMassKg)
-          : null
-        : Number.isFinite(c8.eFactor)
-          ? c8.eFactor
-          : null;
-  const s = e === null ? null : scoreEFactor(e);
-
-  const commitEfactor = (eFactor: number) => {
+  /** Only the active mode's own fields are kept, so tabs never share values. */
+  const commit = (next: Criterion8Extras) => {
     patch({
-      mode: 'VALID',
-      criterion8: {
-        inputMode: 'efactor',
-        eFactor,
-        wasteMassKg: c8?.wasteMassKg ?? 0,
-        productMassKg: c8?.productMassKg ?? 1,
-      },
+      mode: criterion8Score(next) === null ? 'UNANSWERED' : 'VALID',
+      criterion8: next,
     });
   };
 
-  const commitMasses = (wasteMassKg: number, productMassKg: number) => {
-    const ready = Number.isFinite(wasteMassKg) && Number.isFinite(productMassKg) && productMassKg > 0;
-    patch({
-      mode: ready ? 'VALID' : 'UNANSWERED',
-      criterion8: ready
-        ? {
-            inputMode: 'masses',
-            eFactor: c8?.eFactor ?? 0,
-            wasteMassKg,
-            productMassKg,
-          }
-        : undefined,
-    });
-  };
+  const numberField = (
+    label: string,
+    value: number | undefined,
+    onValue: (n: number | undefined) => void,
+    placeholder: string,
+    min = 0,
+  ) => (
+    <label className="block min-w-0">
+      <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
+      <input
+        type="number"
+        min={min}
+        step={0.1}
+        placeholder={placeholder}
+        value={value ?? ''}
+        onChange={(ev) => onValue(parseNonNegative(ev.target.value))}
+        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      />
+    </label>
+  );
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-1 rounded-md bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => {
-            setUiMode('efactor');
-            if (c8) patch({ criterion8: { ...c8, inputMode: 'efactor' } });
-          }}
-          className={`flex-1 rounded px-2 py-1.5 text-xs font-semibold ${
-            inputMode === 'efactor' ? 'bg-white shadow-sm' : 'text-slate-500'
-          }`}
-        >
-          Enter E-Factor
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setUiMode('masses');
-            if (c8) patch({ criterion8: { ...c8, inputMode: 'masses' } });
-          }}
-          className={`flex-1 rounded px-2 py-1.5 text-xs font-semibold ${
-            inputMode === 'masses' ? 'bg-white shadow-sm' : 'text-slate-500'
-          }`}
-        >
-          Mass calculator
-        </button>
+      <div className="flex gap-1 rounded-md bg-slate-100 p-1" role="group" aria-label="Input method">
+        {EF_TABS.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            aria-pressed={c8.inputMode === t.value}
+            onClick={() => commit({ ...c8, inputMode: t.value })}
+            className={`flex-1 rounded px-2 py-1.5 text-xs font-semibold ${
+              c8.inputMode === t.value ? 'bg-white shadow-sm' : 'text-slate-500'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {inputMode === 'efactor' ? (
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-slate-600">E-Factor</span>
-          <input
-            type="number"
-            min={0}
-            step={0.1}
-            placeholder="Enter E-Factor…"
-            value={c8 && Number.isFinite(c8.eFactor) ? String(c8.eFactor) : ''}
-            onChange={(e) => {
-              const raw = e.target.value;
-              if (raw === '') {
-                patch({ mode: 'UNANSWERED', criterion8: undefined });
-                return;
-              }
-              commitEfactor(Math.max(0, Number(raw) || 0));
-            }}
-            className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
-            style={{ fontVariantNumeric: 'tabular-nums' }}
-          />
-        </label>
-      ) : (
+      {c8.inputMode === 'efactor' &&
+        numberField(
+          'Environmental Factor (E-Factor)',
+          c8.eFactor,
+          (n) => commit({ ...c8, eFactor: n }),
+          'Enter E-Factor…',
+        )}
+      {c8.inputMode === 'pmi' &&
+        numberField(
+          'Process Mass Intensity (PMI)',
+          c8.pmi,
+          (n) => commit({ ...c8, pmi: n }),
+          'Enter PMI (≥ 1)…',
+          1,
+        )}
+      {c8.inputMode === 'masses' && (
         <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-          <label className="block min-w-0">
-            <span className="mb-1 block text-xs font-medium text-slate-600">
-              Total Waste Mass (kg)
-            </span>
-            <input
-              type="number"
-              min={0}
-              step={0.1}
-              placeholder="Waste…"
-              value={c8 && Number.isFinite(c8.wasteMassKg) ? String(c8.wasteMassKg) : ''}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const waste = raw === '' ? Number.NaN : Math.max(0, Number(raw) || 0);
-                const product = c8 && Number.isFinite(c8.productMassKg) ? c8.productMassKg : Number.NaN;
-                if (raw === '' && !Number.isFinite(product)) {
-                  patch({ mode: 'UNANSWERED', criterion8: undefined });
-                  return;
-                }
-                commitMasses(waste, product);
-              }}
-              className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-slate-600">
-              Final Product Mass (kg)
-            </span>
-            <input
-              type="number"
-              min={0}
-              step={0.1}
-              placeholder="Product…"
-              value={c8 && Number.isFinite(c8.productMassKg) ? String(c8.productMassKg) : ''}
-              onChange={(e) => {
-                const raw = e.target.value;
-                const product = raw === '' ? Number.NaN : Math.max(0, Number(raw) || 0);
-                const waste = c8 && Number.isFinite(c8.wasteMassKg) ? c8.wasteMassKg : Number.NaN;
-                if (raw === '' && !Number.isFinite(waste)) {
-                  patch({ mode: 'UNANSWERED', criterion8: undefined });
-                  return;
-                }
-                commitMasses(waste, product);
-              }}
-              className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm outline-none focus:border-slate-400"
-              style={{ fontVariantNumeric: 'tabular-nums' }}
-            />
-          </label>
+          {numberField(
+            'Total Waste Mass (kg)',
+            c8.wasteMassKg,
+            (n) => commit({ ...c8, wasteMassKg: n }),
+            'Waste…',
+          )}
+          {numberField(
+            'Final Product Mass (kg)',
+            c8.productMassKg,
+            (n) => commit({ ...c8, productMassKg: n }),
+            'Product…',
+          )}
         </div>
       )}
 
+      <div className="space-y-1.5">
+        {definition.anchors.map((a, i) => (
+          <div
+            key={a.score}
+            className={`flex min-w-0 items-start gap-2 rounded-md border px-2.5 py-2 text-sm ${
+              decisiveIdx === i ? 'border-slate-900 bg-slate-50' : 'border-slate-200 text-slate-600'
+            }`}
+          >
+            <LevelChip score={a.score} />
+            <span className="min-w-0 flex-1 break-words text-slate-700">{a.label}</span>
+          </div>
+        ))}
+      </div>
+
       <p className="text-xs text-slate-500" style={{ fontVariantNumeric: 'tabular-nums' }}>
-        {e === null
+        {s === null
           ? 'Enter values to compute S₈'
-          : `E-Factor = ${Number.isFinite(e) ? e.toFixed(2) : '∞'} → S₈ = ${formatScore(s)}`}
+          : `E-Factor = ${e.toFixed(2)} · PMI = ${(e + 1).toFixed(2)} → S₈ = ${formatScore(s, 1)}`}
       </p>
     </div>
   );

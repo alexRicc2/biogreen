@@ -2,233 +2,307 @@ import type {
   CriterionDefinition,
   CriterionState,
   EvaluationState,
-  PresetDefinition,
   RouteState,
 } from '../types/biogreen';
+
+/**
+ * BIOGREEN rubric v2.0 — scores run from 1.0 (severe burden) to 10.0 (excellent).
+ * Every anchor label below is copied verbatim from the manuscript tables
+ * (Paper_Review_Reestruturado_v2, Section 3.4.2). Do not paraphrase them.
+ */
+export const SCORE_MIN = 0.5;
+export const SCORE_MAX = 10.0;
+/** Fixed score of the "applies but cannot be calculated" flag. */
+export const ANC_SCORE = 0.5;
 
 export const CRITERIA: CriterionDefinition[] = [
   {
     id: 1,
     key: 'feedstock_origin',
-    title: 'Feedstock origin and land-use conflict',
+    title: 'Feedstock origin & land-use conflict',
     axis: 'A',
-    axisLabel: 'Axis A: Feedstock & WEF Nexus',
+    axisLabel: 'Axis A: Feedstock Sourcing & Water-Energy-Food Nexus',
     weight: 3.0,
     pillar: 'Environmental',
-    description: 'Origin of biomass feedstock and associated land-use conflicts.',
+    description: 'Origin of the biomass feedstock and associated land-use conflicts.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Real agricultural, forestry, or industrial waste/passives' },
-      { score: 0.75, label: 'Non-terrestrial (algae) or invasive/exotic species' },
-      { score: 0.25, label: 'Smallholder polyculture/sustainable farming' },
-      { score: -0.75, label: 'Intensive monoculture biomass' },
-      { score: -1.0, label: 'Dedicated food crops or destructive wild harvesting' },
+      { score: 10.0, label: 'Agricultural, forestry or industrial wastes/passives' },
+      { score: 8.0, label: 'Non-terrestrial biomass or invasive plant species' },
+      {
+        score: 6.0,
+        label: 'Smallholder polyculture, certified sustainable forestry, or co-harvested residue',
+      },
+      { score: 4.0, label: 'Dedicated non-food energy crops cultivated on degraded lands' },
+      {
+        score: 1.0,
+        label: 'Dedicated food crops or primary wild harvesting causing deforestation or land conflict',
+      },
     ],
   },
   {
     id: 2,
     key: 'water_transport',
-    title: 'Water footprint and transport logistics',
+    title: 'Water footprint & transport logistics',
     axis: 'A',
-    axisLabel: 'Axis A: Feedstock & WEF Nexus',
+    axisLabel: 'Axis A: Feedstock Sourcing & Water-Energy-Food Nexus',
     weight: 2.0,
     pillar: 'Social',
-    description: 'Combined transport distance and water footprint of feedstock logistics.',
+    description:
+      'Feedstock transport distance and process water footprint. Each is placed in a level of the table; the criterion takes the less favourable of the two.',
     inputType: 'dual_quantitative',
-    anchors: [],
+    anchors: [
+      { score: 10.0, label: 'Local sourcing (< 50 km) and low process water footprint (< 10 L kg⁻¹)' },
+      {
+        score: 7.5,
+        label: 'Regional sourcing (50-250 km) or moderate water footprint (10-100 L kg⁻¹)',
+      },
+      {
+        score: 5.0,
+        label: 'National sourcing (250-1000 km) or high-water footprint (100-1000 L kg⁻¹)',
+      },
+      {
+        score: 1.0,
+        label:
+          'Global long-distance transport (> 1000 km) and/or unrecycled water footprint (> 1000 L kg⁻¹)',
+      },
+    ],
   },
   {
     id: 3,
     key: 'pretreatment',
     title: 'Biomass pretreatment burden',
     axis: 'A',
-    axisLabel: 'Axis A: Feedstock & WEF Nexus',
+    axisLabel: 'Axis A: Feedstock Sourcing & Water-Energy-Food Nexus',
     weight: 3.0,
     pillar: 'Environmental',
     description: 'Intensity of biomass pretreatment required before conversion.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Zero pretreatment required' },
-      { score: 0.75, label: 'Physical/mechanical methods only (milling, solar drying)' },
-      { score: 0.5, label: 'Biological/enzymatic or mild green chemical treatment' },
-      { score: 0.0, label: 'Moderate chemical treatment' },
-      { score: -0.75, label: 'Concentrated strong acids/bases' },
-      { score: -1.0, label: 'High-temperature calcination or energy-intensive oven drying (> 12 h)' },
+      { score: 10.0, label: 'Zero pretreatment required (biomass used directly as received)' },
+      {
+        score: 8.0,
+        label: 'Physical/mechanical conditioning only (milling, ambient/solar drying, sieving)',
+      },
+      {
+        score: 6.0,
+        label: 'Mild biological enzymatic, or green solvent extraction at room temperature',
+      },
+      {
+        score: 3.0,
+        label:
+          'Moderate chemical treatment (dilute acids/bases, mild organosolv) or moderate temperature drying (until 80 °C, > 12 h)',
+      },
+      {
+        score: 1.0,
+        label:
+          'Concentrated strong acids/bases (H₂SO₄, KOH) or prolonged high-temperature drying (> 80 °C, > 12 h)',
+      },
     ],
   },
   {
     id: 4,
     key: 'solvent',
-    title: 'Solvent selection and reaction media',
+    title: 'Solvent selection & reaction media',
     axis: 'B',
-    axisLabel: 'Axis B: Reaction & Process',
+    axisLabel: 'Axis B: Reaction & Process Efficiency',
     weight: 3.0,
     pillar: 'Environmental',
     description: 'Greenness of solvents and reaction media.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Solvent-free or water-only media' },
-      { score: 0.5, label: 'Recommended green solvents (ethanol, glycerol, bio-DES, DMC)' },
-      { score: 0.0, label: 'Problematic solvents (acetone, THF, toluene)' },
-      { score: -1.0, label: 'Hazardous/restricted solvents (DMF, DMAC, NMP, CHCl₃, DCM)' },
+      { score: 10.0, label: 'Solvent-free operations (e.g., mechanochemistry) or water-only media' },
+      { score: 8.0, label: 'Recommended green solvents (e.g., bioethanol, DES, ethyl lactate)' },
+      {
+        score: 5.0,
+        label: 'Usable conventional solvents with moderate concerns (e.g., acetone, ethyl acetate)',
+      },
+      { score: 1.0, label: 'Restricted or hazardous solvents (e.g., DMF, NMP, DCM)' },
     ],
   },
   {
     id: 5,
     key: 'energy',
-    title: 'Energy efficiency and grid origin',
+    title: 'Energy efficiency & process temperature',
     axis: 'B',
-    axisLabel: 'Axis B: Reaction & Process',
+    axisLabel: 'Axis B: Reaction & Process Efficiency',
     weight: 3.0,
     pillar: 'Environmental',
-    description: 'Process energy demand and electricity/heat source.',
+    description: 'Process temperature, energy demand and electricity/heat source.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Ambient temperature (25 °C) or direct solar thermal/photovoltaic energy' },
+      { score: 10.0, label: 'Ambient temperature (20-30 °C) synthesis or direct solar/photovoltaic heating' },
       {
-        score: 0.5,
-        label: 'Intensified methods (microwaves, mechanochemistry, ultrasound) powered by 100% renewable grid',
+        score: 8.0,
+        label: 'Low thermal heating (≤ 100 °C) or intensified short methods (MW, US) on renewable grid',
       },
-      { score: 0.0, label: 'Mild heating (≤ 120 °C) using high-consumption equipment' },
+      { score: 5.0, label: 'Moderate thermal processing (100-300 °C, hydrothermal carbonization ≤ 4 h)' },
       {
-        score: -1.0,
-        label: 'High-temperature pyrolysis/activation (> 400 °C for > 4 h) on fossil-heavy grid',
+        score: 1.0,
+        label: 'Severe high-temp pyrolysis/activation (> 400 °C for > 4 h) on fossil-heavy power grid',
       },
     ],
   },
   {
     id: 6,
     key: 'auxiliaries',
-    title: 'Auxiliaries, catalysts and reagents',
+    title: 'Auxiliaries, catalysts & reagents',
     axis: 'B',
-    axisLabel: 'Axis B: Reaction & Process',
+    axisLabel: 'Axis B: Reaction & Process Efficiency',
     weight: 2.0,
     pillar: 'Social',
     description: 'Toxicity, recoverability, and origin of catalysts and reagents.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Biocatalysts or recyclable bio-derived heterogeneous catalysts and reagents' },
-      { score: 0.5, label: 'Low-toxicity recyclable synthetic heterogeneous catalysts and reagents' },
-      { score: -0.5, label: 'Unrecoverable homogeneous catalysts and reagents' },
       {
-        score: -1.0,
-        label: 'Toxic heavy metals, corrosive activators (KOH, ZnCl₂), or excessive stoichiometric reagents without recovery',
+        score: 10.0,
+        label: 'Biocatalysts, non-toxic bioreagents, or recyclable bio-heterogeneous catalysts',
+      },
+      {
+        score: 8.0,
+        label: 'Low-toxicity recyclable synthetic heterogeneous catalysts or recoverable auxiliaries',
+      },
+      {
+        score: 4.0,
+        label: 'Unrecoverable homogeneous catalysts requiring mild chemical neutralization',
+      },
+      {
+        score: 1.0,
+        label: 'Toxic heavy metals, corrosive activators (KOH, ZnCl₂), or unrecovered stoichiometric reagents',
       },
     ],
   },
   {
     id: 7,
     key: 'scalability',
-    title: 'Process scalability and mode of operation',
+    title: 'Process scalability & mode',
     axis: 'B',
-    axisLabel: 'Axis B: Reaction & Process',
+    axisLabel: 'Axis B: Reaction & Process Efficiency',
     weight: 1.0,
     pillar: 'Economic',
     description: 'Batch vs continuous operation and reproducibility at scale.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Continuous-flow, automated, highly reproducible process' },
-      { score: 0.5, label: 'Semi-continuous flow' },
-      { score: 0.0, label: 'Fast batch process with short reaction times' },
-      { score: -1.0, label: 'Slow, non-reproducible multi-step batch process' },
+      { score: 10.0, label: 'Continuous-flow, automated, high-throughput, highly reproducible process' },
+      { score: 8.0, label: 'Semi-continuous flow or continuous reactive extrusion' },
+      { score: 5.0, label: 'Single-step batch reaction with short duration (< 3 h)' },
+      {
+        score: 1.0,
+        label: 'Multi-step, complex, non-reproducible batch synthesis requiring long times (> 24 h)',
+      },
     ],
   },
   {
     id: 8,
     key: 'efactor',
-    title: 'Mass efficiency metrics (E-Factor)',
+    title: 'Mass efficiency: Environmental Factor (E-Factor) / Process Mass Intensity (PMI)',
     axis: 'C',
-    axisLabel: 'Axis C: Material Performance & End-of-Life',
+    axisLabel: 'Axis C: Material Performance & End-of-Life Passives',
     weight: 3.0,
     pillar: 'Environmental',
-    description: 'Process mass efficiency expressed as E-Factor (waste / product).',
+    description:
+      'Process mass efficiency. E-Factor = mass of waste / mass of product; Process Mass Intensity (PMI) = total mass of inputs / mass of product, so PMI = E-Factor + 1.',
     inputType: 'efactor',
     anchors: [
-      { score: 1.0, label: 'E-factor ≤ 1.0' },
-      { score: 0.5, label: '1.1 ≤ E-factor ≤ 5.0' },
-      { score: 0.0, label: '5.1 ≤ E-factor ≤ 25.0' },
-      { score: -1.0, label: 'E-factor > 25.0' },
+      { score: 10.0, label: 'E-Factor ≤ 1.0 (PMI ≤ 2.0)' },
+      { score: 7.5, label: 'E-Factor 1.1-5.0 (PMI 2.1-6.0)' },
+      { score: 4.0, label: 'E-Factor 5.1-25.0 (PMI 6.1-26.0)' },
+      { score: 1.0, label: 'E-Factor > 25.0 (PMI > 26.0)' },
     ],
   },
   {
     id: 9,
     key: 'stability',
-    title: 'Application stability and leaching liabilities',
+    title: 'Application stability & leaching',
     axis: 'C',
-    axisLabel: 'Axis C: Material Performance & End-of-Life',
+    axisLabel: 'Axis C: Material Performance & End-of-Life Passives',
     weight: 3.0,
     pillar: 'Environmental',
     description: 'Reuse cycles, performance retention, and contaminant leaching.',
     inputType: 'categorical',
     anchors: [
       {
-        score: 1.0,
-        label: 'Stable performance over ≥ 5 reuse cycles with zero detectable contaminant leaching',
+        score: 10.0,
+        label: 'High stability over ≥ 5 reuse cycles (or extended life) with zero detectable leaching',
       },
-      { score: 0.0, label: 'Slight performance drop (≤ 10%) or vestigial leaching (≤ 5%)' },
+      { score: 7.5, label: 'Slight performance decay (< 10%) with trace non-toxic leaching' },
       {
-        score: -1.0,
-        label:
-          'Structural breakdown, severe leaching (metal ions, organic carbon), or regeneration requiring concentrated acid/base washing',
+        score: 4.0,
+        label: 'Moderate performance drop (10-30%) requiring mild washing or mild thermal regeneration',
+      },
+      {
+        score: 1.0,
+        label: 'Structural collapse, severe pollutant leaching (metal ions, high TOC), or acid/base wash needed',
       },
     ],
   },
   {
     id: 10,
     key: 'safety',
-    title: 'Material safety and ecotoxicity',
+    title: 'Material safety & ecotoxicity',
     axis: 'C',
-    axisLabel: 'Axis C: Material Performance & End-of-Life',
+    axisLabel: 'Axis C: Material Performance & End-of-Life Passives',
     weight: 2.0,
     pillar: 'Social',
     description: 'Human and environmental hazard profile of the material.',
     inputType: 'categorical',
     anchors: [
-      { score: 1.0, label: 'Non-toxic, non-flammable, bio-compatible, non-bioaccumulative' },
-      { score: 0.0, label: 'Mild controllable handling hazards' },
-      { score: -1.0, label: 'High aquatic/terrestrial ecotoxicity, carcinogenic, or mutagenic risks' },
+      {
+        score: 10.0,
+        label: 'Fully non-toxic, non-flammable, bio-compatible, non-bioaccumulative material',
+      },
+      { score: 7.5, label: 'Low hazard level requiring basic standard laboratory safety handling' },
+      { score: 4.0, label: 'Moderate localized handling hazard or mild aquatic toxicity' },
+      {
+        score: 1.0,
+        label: 'Severe aquatic/terrestrial ecotoxicity, carcinogenic, mutagenic, or bioaccumulative hazards',
+      },
     ],
   },
   {
     id: 11,
     key: 'eol',
-    title: 'Design for degradation and end-of-life',
+    title: 'Design for degradation & end-of-life',
     axis: 'C',
-    axisLabel: 'Axis C: Material Performance & End-of-Life',
+    axisLabel: 'Axis C: Material Performance & End-of-Life Passives',
     weight: 3.0,
     pillar: 'Environmental',
     description: 'Biodegradability and closed-loop recyclability at end of life.',
     inputType: 'categorical',
     anchors: [
       {
-        score: 1.0,
-        label: 'Fully biodegradable in natural soil/water or 100% closed-loop monomer chemical recycling',
+        score: 10.0,
+        label: 'Biodegradable in soil/water within 6 months or closed-loop monomer chemical recycling',
       },
-      { score: 0.0, label: 'Partially degradable' },
+      { score: 7.5, label: 'Industrially compostable or mechanically recyclable without downcycling' },
+      { score: 4.0, label: 'Partially degradable leaving non-toxic inert mineral residue' },
       {
-        score: -1.0,
-        label: 'Recalcitrant, microplastic-generating, or toxic residue persistent in nature',
+        score: 1.0,
+        label: 'Non-degradable, persistent microplastic-generating, or toxic residue persisting in nature',
       },
     ],
   },
   {
     id: 12,
     key: 'effluent',
-    title: 'Effluent management and biorefinery integration',
+    title: 'Effluent management & integration',
     axis: 'C',
-    axisLabel: 'Axis C: Material Performance & End-of-Life',
+    axisLabel: 'Axis C: Material Performance & End-of-Life Passives',
     weight: 1.0,
     pillar: 'Economic',
     description: 'Treatment of process effluents and integration into biorefinery loops.',
     inputType: 'categorical',
     anchors: [
       {
-        score: 1.0,
-        label: 'Fully integrated zero-waste biorefinery (effluents serve as feedstocks for secondary cycles)',
+        score: 10.0,
+        label: 'Zero liquid discharge or effluents fully integrated into secondary biorefinery cycles',
       },
-      { score: 0.5, label: 'Readily biodegradable effluents treated via standard municipal systems' },
-      { score: 0.0, label: 'Effluents requiring complex advanced oxidation' },
-      { score: -1.0, label: 'Untreated hazardous effluent discharge' },
+      { score: 7.5, label: 'Readily biodegradable wastewater suitable for direct municipal treatment' },
+      { score: 4.0, label: 'Effluents requiring primary chemical neutralization or coagulant treatment' },
+      {
+        score: 1.0,
+        label: 'Direct discharge of untreated hazardous effluent or requirement of advanced oxidation',
+      },
     ],
   },
 ];
@@ -238,25 +312,24 @@ export const CRITERIA_BY_ID: Record<number, CriterionDefinition> = Object.fromEn
 ) as Record<number, CriterionDefinition>;
 
 export const AXIS_GROUPS: { axis: 'A' | 'B' | 'C'; label: string; ids: number[] }[] = [
-  { axis: 'A', label: 'Axis A: Feedstock & WEF Nexus', ids: [1, 2, 3] },
-  { axis: 'B', label: 'Axis B: Reaction & Process', ids: [4, 5, 6, 7] },
-  { axis: 'C', label: 'Axis C: Material Performance & End-of-Life', ids: [8, 9, 10, 11, 12] },
+  { axis: 'A', label: 'Axis A: Feedstock Sourcing & Water-Energy-Food Nexus', ids: [1, 2, 3] },
+  { axis: 'B', label: 'Axis B: Reaction & Process Efficiency', ids: [4, 5, 6, 7] },
+  { axis: 'C', label: 'Axis C: Material Performance & End-of-Life Passives', ids: [8, 9, 10, 11, 12] },
 ];
 
 /** Blank / Reset default: explicitly unanswered — never invent silent scores. */
-function defaultCriterionState(_id: number): CriterionState {
+function defaultCriterionState(): CriterionState {
   return {
     mode: 'UNANSWERED',
     score: null,
     justification: '',
-    useCustomScore: false,
   };
 }
 
 export function createEmptyRoute(label: string): RouteState {
   const criteria: Record<number, CriterionState> = {};
   for (let id = 1; id <= 12; id++) {
-    criteria[id] = defaultCriterionState(id);
+    criteria[id] = defaultCriterionState();
   }
   return { label, criteria };
 }
@@ -268,157 +341,3 @@ export function createEmptyEvaluation(): EvaluationState {
     baseline: createEmptyRoute('Baseline Reference'),
   };
 }
-
-function cloneState(state: CriterionState): CriterionState {
-  return structuredClone(state);
-}
-
-function routeFromScores(
-  label: string,
-  scores: Partial<Record<number, Partial<CriterionState>>>,
-): RouteState {
-  const route = createEmptyRoute(label);
-  for (const [idStr, partial] of Object.entries(scores)) {
-    const id = Number(idStr);
-    const merged = {
-      ...route.criteria[id],
-      ...cloneState(partial as CriterionState),
-    };
-    // Preset entries are fully specified evaluations
-    if (merged.mode === 'UNANSWERED') merged.mode = 'VALID';
-    route.criteria[id] = merged;
-  }
-  return route;
-}
-
-/**
- * Built-in demo presets for UI walkthroughs.
- *
- * These are illustrative rubric-based scenarios (not scored tables from the
- * manuscript). Section 3.3.5 "BIOGREEN validation" is still empty in the
- * current draft, so replace these with real paper case studies when available.
- */
-export const PRESETS: PresetDefinition[] = [
-  {
-    id: 'blank',
-    name: 'Blank evaluation',
-    description: 'All 12 criteria unanswered — no silent default scores.',
-    evaluation: createEmptyEvaluation(),
-  },
-  {
-    id: 'lignocellulosic_adsorbent',
-    name: 'Demo: lignocellulosic adsorbent vs activated carbon',
-    description:
-      'Illustrative demo (not a paper table). Proposed: agricultural-residue bioadsorbent. Baseline: commercial fossil-derived activated carbon.',
-    evaluation: {
-      projectTitle: 'Lignocellulosic Waste Adsorbent vs Commercial Activated Carbon',
-      proposed: routeFromScores('Proposed Synthesis', {
-        1: { mode: 'VALID', score: 1.0, justification: 'Rice-husk agricultural waste feedstock' },
-        2: {
-          mode: 'VALID',
-          score: 0.5,
-          criterion2: { transportKm: 80, waterFootprintLkg: 40 },
-          justification: 'Regional residue collection; low process water',
-        },
-        3: { mode: 'VALID', score: 0.75, justification: 'Milling and solar drying only' },
-        4: { mode: 'VALID', score: 1.0, justification: 'Water-only media' },
-        5: { mode: 'VALID', score: 0.5, justification: 'Microwave activation on renewable grid' },
-        6: { mode: 'VALID', score: 0.5, justification: 'Recyclable heterogeneous catalyst' },
-        7: { mode: 'VALID', score: 0.0, justification: 'Fast batch process' },
-        8: {
-          mode: 'VALID',
-          score: 0.5,
-          criterion8: { inputMode: 'efactor', eFactor: 2.5, wasteMassKg: 2.5, productMassKg: 1 },
-        },
-        9: { mode: 'VALID', score: 1.0, justification: '≥ 5 reuse cycles, no detectable leaching' },
-        10: { mode: 'VALID', score: 1.0, justification: 'Non-toxic bio-compatible material' },
-        11: { mode: 'VALID', score: 1.0, justification: 'Fully biodegradable in soil' },
-        12: { mode: 'VALID', score: 0.5, justification: 'Biodegradable effluent to municipal treatment' },
-      }),
-      baseline: routeFromScores('Baseline Reference', {
-        1: { mode: 'VALID', score: -1.0, justification: 'Fossil coal / petroleum coke precursor' },
-        2: {
-          mode: 'VALID',
-          score: -0.5,
-          criterion2: { transportKm: 1200, waterFootprintLkg: 1500 },
-          justification: 'Long-haul logistics; high process water',
-        },
-        3: { mode: 'VALID', score: -1.0, justification: 'High-temperature calcination' },
-        4: { mode: 'VALID', score: -1.0, justification: 'Hazardous activation media' },
-        5: { mode: 'VALID', score: -1.0, justification: 'Pyrolysis > 400 °C on fossil grid' },
-        6: { mode: 'VALID', score: -1.0, justification: 'KOH / ZnCl₂ activators without recovery' },
-        7: { mode: 'VALID', score: -1.0, justification: 'Slow multi-step batch' },
-        8: {
-          mode: 'VALID',
-          score: -1.0,
-          criterion8: { inputMode: 'efactor', eFactor: 40, wasteMassKg: 40, productMassKg: 1 },
-        },
-        9: { mode: 'VALID', score: 0.0, justification: 'Mild performance drop on reuse' },
-        10: { mode: 'VALID', score: 0.0, justification: 'Mild handling hazards' },
-        11: { mode: 'VALID', score: -1.0, justification: 'Recalcitrant carbon residue' },
-        12: { mode: 'VALID', score: -1.0, justification: 'Hazardous alkaline effluent' },
-      }),
-    },
-  },
-  {
-    id: 'algal_biopolymer',
-    name: 'Demo: algal biopolymer vs petrochemical plastic',
-    description:
-      'Illustrative demo (not a paper table). Proposed: invasive-algae biopolymer. Baseline: virgin petrochemical plastic resin.',
-    evaluation: {
-      projectTitle: 'Algal Biopolymer vs Virgin Petrochemical Plastic',
-      proposed: routeFromScores('Proposed Synthesis', {
-        1: { mode: 'VALID', score: 0.75, justification: 'Invasive algal biomass' },
-        2: {
-          mode: 'VALID',
-          score: 0.75,
-          criterion2: { transportKm: 25, waterFootprintLkg: 8 },
-          justification: 'Near-shore harvest; low freshwater demand',
-        },
-        3: { mode: 'VALID', score: 0.5, justification: 'Enzymatic mild pretreatment' },
-        4: { mode: 'VALID', score: 0.5, justification: 'Ethanol / bio-DES media' },
-        5: { mode: 'VALID', score: 1.0, justification: 'Ambient / solar-assisted processing' },
-        6: { mode: 'VALID', score: 1.0, justification: 'Biocatalysts' },
-        7: { mode: 'VALID', score: 0.5, justification: 'Semi-continuous flow' },
-        8: {
-          mode: 'VALID',
-          score: 1.0,
-          criterion8: { inputMode: 'efactor', eFactor: 0.8, wasteMassKg: 0.8, productMassKg: 1 },
-        },
-        9: { mode: 'VALID', score: 0.0, justification: 'Slight performance drop on reuse' },
-        10: { mode: 'VALID', score: 1.0 },
-        11: { mode: 'VALID', score: 1.0, justification: 'Fully biodegradable' },
-        12: { mode: 'VALID', score: 1.0, justification: 'Zero-waste biorefinery integration' },
-      }),
-      baseline: routeFromScores('Baseline Reference', {
-        1: { mode: 'VALID', score: -1.0, justification: 'Fossil feedstock' },
-        2: {
-          mode: 'VALID',
-          score: -0.25,
-          criterion2: { transportKm: 800, waterFootprintLkg: 200 },
-        },
-        3: { mode: 'ANC', score: -0.25, justification: 'Pretreatment data unreported in source' },
-        4: { mode: 'VALID', score: -1.0, justification: 'Chlorinated / DMF process solvents' },
-        5: { mode: 'VALID', score: -1.0 },
-        6: { mode: 'VALID', score: -0.5 },
-        7: { mode: 'VALID', score: 1.0, justification: 'Mature continuous petrochemical plant' },
-        8: {
-          mode: 'VALID',
-          score: 0.0,
-          criterion8: { inputMode: 'efactor', eFactor: 12, wasteMassKg: 12, productMassKg: 1 },
-        },
-        9: { mode: 'VALID', score: 1.0 },
-        10: { mode: 'VALID', score: -1.0, justification: 'Known aquatic ecotoxicity concerns' },
-        11: { mode: 'VALID', score: -1.0, justification: 'Microplastic-generating' },
-        12: { mode: 'VALID', score: 0.0 },
-      }),
-    },
-  },
-];
-
-export const WATER_TIERS = [
-  { max: 9.999, label: '< 10 L kg⁻¹', score: 1.0, value: 5 },
-  { max: 100, label: '10–100 L kg⁻¹', score: 0.5, value: 50 },
-  { max: 1000, label: '101–1000 L kg⁻¹', score: 0.0, value: 500 },
-  { max: Infinity, label: '> 1000 L kg⁻¹', score: -1.0, value: 2000 },
-];

@@ -4,6 +4,7 @@ import { CRITERIA_BY_ID } from '../data/criteriaConfig';
 import {
   computeDeltaS,
   computeGlobalScore,
+  formatDelta,
   formatScore,
   isCriterionEvaluated,
   resolveCriterionScore,
@@ -95,9 +96,9 @@ export function axisLabelPathD(
   end: number,
   flip: boolean,
   r: number = AXIS_LABEL_R,
+  half: number = Math.min(((end - start) / 2) * 0.9, 60),
 ): string {
   const mid = (start + end) / 2;
-  const half = Math.min(((end - start) / 2) * 0.9, 60);
   const a0 = mid - half;
   const a1 = mid + half;
   if (!flip) return arcPath(CX, CY, r, a0, a1);
@@ -106,24 +107,41 @@ export function axisLabelPathD(
   return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 0 0 ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
 }
 
+/**
+ * Size an axis title so the full (never abbreviated) name fits its arc:
+ * shrink the font if needed, and open the text path just wide enough for it.
+ */
+export function fitAxisLabel(label: string, spanDeg: number, r: number) {
+  const charW = 0.62;
+  const spacing = 0.6;
+  const widthAt = (f: number) => label.length * (f * charW + spacing);
+  let fontSize = 11;
+  const maxWidth = ((spanDeg + 10) * Math.PI * r) / 180;
+  if (widthAt(fontSize) > maxWidth) {
+    fontSize = Math.max(7.5, (maxWidth / label.length - spacing) / charW);
+  }
+  const half = Math.min((widthAt(fontSize) / 2 / r) * (180 / Math.PI) + 4, 90);
+  return { fontSize, half };
+}
+
 export function axisGroups() {
   const { starts, ends } = layoutAngles();
   const groups = [
     {
       axis: 'A' as const,
-      label: 'A: Feedstock & WEF',
+      label: 'A: Feedstock Sourcing & Water-Energy-Food Nexus',
       ids: [0, 1, 2],
       color: AXIS_COLORS.A,
     },
     {
       axis: 'B' as const,
-      label: 'B: Process',
+      label: 'B: Reaction & Process Efficiency',
       ids: [3, 4, 5, 6],
       color: AXIS_COLORS.B,
     },
     {
       axis: 'C' as const,
-      label: 'C: Material & EoL',
+      label: 'C: Material Performance & End-of-Life Passives',
       ids: [7, 8, 9, 10, 11],
       color: AXIS_COLORS.C,
     },
@@ -134,6 +152,7 @@ export function axisGroups() {
     const mid = (start + end) / 2;
     const flip = polar(CX, CY, AXIS_LABEL_R, mid).y > CY + 4;
     const labelR = flip ? AXIS_LABEL_R + 9 : AXIS_LABEL_R;
+    const fit = fitAxisLabel(g.label, end - start, labelR);
     return {
       ...g,
       start,
@@ -141,7 +160,8 @@ export function axisGroups() {
       mid,
       flip,
       labelR,
-      labelPath: axisLabelPathD(start, end, flip, labelR),
+      fontSize: fit.fontSize,
+      labelPath: axisLabelPathD(start, end, flip, labelR, fit.half),
     };
   });
 }
@@ -218,16 +238,16 @@ export function buildPublicationSvg(options: PublicationSvgOptions): string {
     axisMarkup += `<path d="${arcPath(CX, CY, AXIS_R, a.start, a.end)}" fill="none" stroke="${a.color}" stroke-width="7" stroke-linecap="round" opacity="0.95"/>`;
     axisMarkup += `<path d="M ${tickS0.x} ${tickS0.y} L ${tickS1.x} ${tickS1.y}" stroke="${a.color}" stroke-width="3.5" stroke-linecap="round"/>`;
     axisMarkup += `<path d="M ${tickE0.x} ${tickE0.y} L ${tickE1.x} ${tickE1.y}" stroke="${a.color}" stroke-width="3.5" stroke-linecap="round"/>`;
-    axisMarkup += `<text fill="${a.color}" font-size="11" font-weight="700" letter-spacing="0.6" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif"><textPath href="#${pathId}" xlink:href="#${pathId}" startOffset="50%">${escapeXml(a.label)}</textPath></text>`;
+    axisMarkup += `<text fill="${a.color}" font-size="${a.fontSize.toFixed(1)}" font-weight="700" letter-spacing="0.6" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif"><textPath href="#${pathId}" xlink:href="#${pathId}" startOffset="50%">${escapeXml(a.label)}</textPath></text>`;
   }
 
   const legend = includeLegend
     ? `<g transform="translate(24 ${VIEW + titleH + 8})" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="10" fill="#475569">
-        <rect x="0" y="0" width="10" height="10" fill="#15803D" rx="1"/><text x="14" y="9">Green: +0.50 to +1.00</text>
-        <rect x="130" y="0" width="10" height="10" fill="#F59E0B" rx="1"/><text x="144" y="9">Yellow: 0.00 to +0.49</text>
-        <rect x="270" y="0" width="10" height="10" fill="#B91C1C" rx="1"/><text x="284" y="9">Red: −1.00 to −0.01</text>
+        <rect x="0" y="0" width="10" height="10" fill="#15803D" rx="1"/><text x="14" y="9">Green: 7.5 to 10.0</text>
+        <rect x="130" y="0" width="10" height="10" fill="#F59E0B" rx="1"/><text x="144" y="9">Yellow: 4.0 to 7.4</text>
+        <rect x="270" y="0" width="10" height="10" fill="#B91C1C" rx="1"/><text x="284" y="9">Red: 0.5 to 3.9</text>
         <rect x="0" y="16" width="10" height="10" fill="#E2E8F0" stroke="#94A3B8" rx="1"/><text x="14" y="25">Light Gray: N/A</text>
-        <rect x="130" y="16" width="10" height="10" fill="#475569" rx="1"/><text x="144" y="25">Dark Gray: A-NC (−0.25)</text>
+        <rect x="130" y="16" width="10" height="10" fill="#475569" rx="1"/><text x="144" y="25">Dark Gray: A-NC (0.5)</text>
       </g>`
     : '';
 
@@ -244,7 +264,7 @@ export function buildPublicationSvg(options: PublicationSvgOptions): string {
     <circle cx="${CX}" cy="${CY}" r="${INNER - 4}" fill="${hubColor}"/>
     <circle cx="${CX}" cy="${CY}" r="${INNER - 4}" fill="none" stroke="${hubUnanswered ? '#CBD5E1' : '#FFFFFF'}" stroke-width="3"/>
     <text x="${CX}" y="${CY - 8}" text-anchor="middle" fill="${hubText}" font-size="22" font-weight="700" font-family="IBM Plex Sans, Segoe UI, sans-serif">${formatScore(score.score)}</text>
-    <text x="${CX}" y="${CY + 16}" text-anchor="middle" fill="${hubText}" fill-opacity="0.9" font-size="12" font-weight="500" font-family="IBM Plex Sans, Segoe UI, sans-serif">ΔS = ${formatScore(delta)}</text>
+    <text x="${CX}" y="${CY + 16}" text-anchor="middle" fill="${hubText}" fill-opacity="0.9" font-size="12" font-weight="500" font-family="IBM Plex Sans, Segoe UI, sans-serif">ΔS = ${formatDelta(delta)}</text>
   </g>
   ${legend}
 </svg>`;
